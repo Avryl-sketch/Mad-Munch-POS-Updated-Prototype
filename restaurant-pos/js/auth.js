@@ -1,4 +1,3 @@
-
 document.addEventListener("DOMContentLoaded", async () => {
     const db = window.db;
 
@@ -45,24 +44,32 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (profileError || !profile) {
                     await db.auth.signOut();
                     throw new Error(
-                        "Your profile could not be loaded. Check your Supabase profiles table and policies."
+                        "Your profile could not be loaded. Please check your account profile."
                     );
                 }
 
-                // Redirect according to the account's actual role.
+                // Admin accounts always enter the Admin Dashboard.
                 if (profile.role === "admin") {
                     window.location.replace("index.html");
-                } else if (profile.role === "guest") {
+                    return;
+                }
+
+                // Guest accounts return to the requested Guest page,
+                // but only if it is on this approved list.
+                if (profile.role === "guest") {
                     const requestedNext = new URLSearchParams(
                         window.location.search
                     ).get("next");
 
-                    // Only allow known guest pages as post-login destinations.
                     const allowedNext = [
-                        "guest/checkout.html",
                         "guest/home.html",
                         "guest/menu.html",
-                        "guest/cart.html"
+                        "guest/cart.html",
+                        "guest/checkout.html",
+                        "guest/order.html",
+                        "guest/my-bill.html",
+                        "guest/feedback.html",
+                        "guest/account.html"
                     ];
 
                     const destination = allowedNext.includes(requestedNext)
@@ -70,14 +77,15 @@ document.addEventListener("DOMContentLoaded", async () => {
                         : "guest/home.html";
 
                     window.location.replace(destination);
-                } else {
-                    await db.auth.signOut();
-                    throw new Error(
-                        "Your account has an unrecognized role."
-                    );
+                    return;
                 }
+
+                await db.auth.signOut();
+                throw new Error("Your account has an unrecognized role.");
+
             } catch (error) {
                 console.error("Login failed:", error);
+
                 message.textContent =
                     error.message || "Unable to sign in. Please try again.";
 
@@ -117,6 +125,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 return;
             }
 
+            // Only Admin accounts may enter Admin pages.
             if (profile.role !== "admin") {
                 if (profile.role === "guest") {
                     window.location.replace("guest/home.html");
@@ -124,17 +133,18 @@ document.addEventListener("DOMContentLoaded", async () => {
                     await db.auth.signOut();
                     window.location.replace("login.html");
                 }
-
                 return;
             }
 
-            // Display the logged-in administrator's information.
+            // Display the administrator's information.
             const accountName = document.querySelector(
                 ".account-info strong"
             );
+
             const accountRole = document.querySelector(
                 ".account-info span"
             );
+
             const avatar = document.querySelector(
                 ".account-box .avatar"
             );
@@ -156,6 +166,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
 
             document.body.style.visibility = "visible";
+
         } catch (error) {
             console.error("Authentication check failed:", error);
             window.location.replace("login.html");
